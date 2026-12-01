@@ -1,0 +1,22 @@
+{
+  "name": "final_project",
+  "version": "1.0.0",
+  "description": "Dual-Zone Climate Balance Monitor web application for ECE 413/513 Make It Smart project",
+  "main": "app.js",
+  "scripts": {
+    "start": "npx serve ."
+  },
+  "keywords": [
+    "ece413",
+    "ece513",
+    "iot",
+    "sht31",
+    "esp32-s3",
+    "nrf52840",
+    "aws"
+  ],
+  "license": "ISC",
+  "devDependencies": {
+    "serve": "^14.2.4"
+  }
+}
