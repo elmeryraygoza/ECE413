@@ -13,17 +13,72 @@
       <a href="#dashboard" class="active">Dashboard</a>
       <a href="#about">Project &amp; Team</a>
       <a href="#references">References</a>
-      <button id="authBtn" class="btn-outline">Log Out</button>
+      <span id="userBadge" class="user-badge hidden"></span>
+      <button id="authBtn" class="btn-outline" type="button">Log In</button>
     </nav>
   </header>
 
-  <main class="container" id="dashboard">
-    <!-- Feedback Banner for API Errors / Command Confirmations -->
+  <!-- Global Feedback Banner (Visible on Both Login Screen and Dashboard) -->
+  <div class="container banner-wrapper">
     <div id="feedbackBanner" class="banner hidden" role="alert"></div>
+  </div>
 
+  <!-- LOGIN / ACCOUNT CREATION SCREEN -->
+  <section class="auth-wrapper" id="authSection">
+    <div class="card auth-card">
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" id="tab-login" data-mode="login">Log In</button>
+        <button type="button" class="auth-tab" id="tab-register" data-mode="register">Create Account</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" class="auth-form">
+        <h2>Sign In to Monitor &amp; Control</h2>
+        <p class="auth-subtitle">Authentication is required to view protected controls, update thresholds, or send commands.</p>
+
+        <div class="input-group">
+          <label for="loginEmail">Email or Username</label>
+          <input type="text" id="loginEmail" placeholder="e.g., student@arizona.edu" required />
+        </div>
+
+        <div class="input-group">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" placeholder="Enter your password" required />
+        </div>
+
+        <button type="submit" class="btn-primary" id="loginSubmitBtn">Log In</button>
+      </form>
+
+      <!-- Account Registration Form -->
+      <form id="registerForm" class="auth-form hidden">
+        <h2>Create an Account</h2>
+        <p class="auth-subtitle">Register a new account to manage your SHT31 nodes and thresholds.</p>
+
+        <div class="input-group">
+          <label for="regName">Full Name</label>
+          <input type="text" id="regName" placeholder="e.g., firstname" required />
+        </div>
+
+        <div class="input-group">
+          <label for="regEmail">Email or Username</label>
+          <input type="text" id="regEmail" placeholder="e.g., student@arizona.edu" required />
+        </div>
+
+        <div class="input-group">
+          <label for="regPassword">Password</label>
+          <input type="password" id="regPassword" minlength="6" placeholder="At least 6 characters" required />
+        </div>
+
+        <button type="submit" class="btn-primary" id="registerSubmitBtn">Create Account</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- PROTECTED DASHBOARD (Hidden Until Logged In) -->
+  <main class="container hidden" id="dashboard">
     <section class="intro-bar">
-            <h1>Dual-Area Temperature &amp; Humidity Balance</h1>
-      <p>Real-time SHT31 monitoring across Zone 1 and Zone 2 with Good, Bad, and Terrible LED stage thresholds.>
+      <h1>Dual-Area Temperature &amp; Humidity Balance</h1>
+      <p>Real-time SHT31 monitoring across Zone 1 and Zone 2 with Good, Bad, and Terrible LED stage thresholds.</p>
     </section>
 
     <!-- Two Sensor Cards Side-by-Side (Responsive Grid) -->
@@ -38,7 +93,6 @@
           </span>
         </div>
 
-        <!-- Real-Time Display Box -->
         <div class="realtime-box" id="s1-realtime">
           <div class="metric">
             <span class="metric-label">Temperature</span>
@@ -46,7 +100,7 @@
           </div>
           <div class="metric">
             <span class="metric-label">Humidity</span>
-                  <span class="metric-value" id="s1-hum">-- %</span>
+            <span class="metric-value" id="s1-hum">-- %</span>
           </div>
           <div class="meta-row">
             <span>Mode: <strong id="s1-mode">AUTO</strong></span>
@@ -55,7 +109,6 @@
           </div>
         </div>
 
-        <!-- Operating Mode & Manual LED Override -->
         <div class="control-strip">
           <label for="s1-mode-select">Mode:</label>
           <select id="s1-mode-select">
@@ -69,8 +122,7 @@
           </select>
         </div>
 
-        <!-- 3 Threshold Inputs for Sensor 1 -->
-          <form class="threshold-form" id="form-sensor-1">
+        <form class="threshold-form" id="form-sensor-1">
           <h3>Sensor 1 Thresholds (Max Temp °C / Delta)</h3>
           <div class="input-group">
             <label for="s1-good">Good Threshold</label>
@@ -94,11 +146,10 @@
           <h2>Sensor 2 (Zone B)</h2>
           <span class="stage-badge stage-unknown" id="s2-stage-badge">
             <span class="led-dot" id="s2-led"></span>
-                   <span id="s2-stage-text">Waiting...</span>
+            <span id="s2-stage-text">Waiting...</span>
           </span>
         </div>
 
-        <!-- Real-Time Display Box -->
         <div class="realtime-box" id="s2-realtime">
           <div class="metric">
             <span class="metric-label">Temperature</span>
@@ -115,21 +166,19 @@
           </div>
         </div>
 
-        <!-- Operating Mode & Manual LED Override -->
         <div class="control-strip">
           <label for="s2-mode-select">Mode:</label>
-                <select id="s2-mode-select">
+          <select id="s2-mode-select">
             <option value="auto">Automatic (Sensor Rules)</option>
             <option value="manual">Manual Override</option>
           </select>
           <select id="s2-manual-led" disabled>
             <option value="good">LED: Good (Green)</option>
             <option value="bad">LED: Bad (Yellow)</option>
-          <option value="terrible">LED: Terrible (Red)</option>
+            <option value="terrible">LED: Terrible (Red)</option>
           </select>
         </div>
 
-        <!-- 3 Threshold Inputs for Sensor 2 -->
         <form class="threshold-form" id="form-sensor-2">
           <h3>Sensor 2 Thresholds (Max Temp °C / Delta)</h3>
           <div class="input-group">
@@ -142,7 +191,7 @@
           </div>
           <div class="input-group">
             <label for="s2-terrible">Terrible Threshold</label>
-                       <input type="number" step="0.1" id="s2-terrible" placeholder="e.g., 32.0" required />
+            <input type="number" step="0.1" id="s2-terrible" placeholder="e.g., 32.0" required />
           </div>
           <button type="submit" class="btn-primary" id="btn-update-2">Update Sensor 2</button>
         </form>
@@ -152,7 +201,7 @@
     <!-- Final Text Box Showing Temperature & Humidity Difference -->
     <section class="card difference-card">
       <h2>Zone Balance Comparison (|Sensor 1 − Sensor 2|)</h2>
-      <div class="diff-box" id="diff-output" readonly>
+      <div class="diff-box" id="diff-output">
         <div class="diff-metric">
           <span class="metric-label">Temperature Difference (ΔT)</span>
           <span class="metric-value" id="diff-temp">-- °C</span>
@@ -165,6 +214,7 @@
       </div>
     </section>
   </main>
-    <script src="app.js"></script>
+
+  <script src="app.js"></script>
 </body>
 </html>
