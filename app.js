@@ -10,14 +10,16 @@ const DEVICES = {
   sensor2: "nrf52840-node-2"
 };
 
-// Local mock state so you can test the UI immediately before AWS is wired up
+let pollTimer = null;
+
+// Local mock state so you can test login & dashboard immediately before AWS is wired up
 let mockState = {
   [DEVICES.sensor1]: {
     deviceId: DEVICES.sensor1,
     temperature: 23.4,
     humidity: 44.2,
     mode: "auto",
-    outputState: "good", // Reported LED state from device: "good" | "bad" | "terrible"
+    outputState: "good",
     thresholds: { good: 24.0, bad: 28.0, terrible: 32.0 },
     updatedAt: new Date().toLocaleTimeString()
   },
@@ -36,15 +38,162 @@ function showFeedback(message, type = "success") {
   const banner = document.getElementById("feedbackBanner");
   banner.textContent = message;
   banner.className = `banner ${type}`;
-  setTimeout(() => {
+  clearTimeout(showFeedback._timer);
+  showFeedback._timer = setTimeout(() => {
     banner.classList.add("hidden");
   }, 4500);
 }
 
-/**
- * Evaluates stage label from reported LED state (never assumed from thresholds alone,
- * satisfying the requirement to display the device's reported state).
- */
+function getAuthSession() {
+  const token = localStorage.getItem("authToken");
+  const user = localStorage.getItem("authUser");
+  return token ? { token, user: user || "Authenticated User" } : null;
+}
+
+function setAuthSession(token, user) {
+  localStorage.setItem("authToken", token);
+  localStorage.setItem("authUser", user);
+  updateAuthUI();
+}
+
+function clearAuthSession() {
+  localStorage.removeItem("authToken");
+  localStorage.removeItem("authUser");
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+  updateAuthUI();
+}
+
+function updateAuthUI() {
+  const session = getAuthSession();
+  const authSection = document.getElementById("authSection");
+  const dashboard = document.getElementById("dashboard");
+  const authBtn = document.getElementById("authBtn");
+  const userBadge = document.getElementById("userBadge");
+
+  if (session) {
+    authSection.classList.add("hidden");
+    dashboard.classList.remove("hidden");
+    authBtn.textContent = "Log Out";
+    userBadge.textContent = session.user;
+    userBadge.classList.remove("hidden");
+
+    fetchNodeData();
+    if (!pollTimer) {
+      pollTimer = setInterval(fetchNodeData, 3000);
+    }
+  } else {
+    dashboard.classList.add("hidden");
+    authSection.classList.remove("hidden");
+    authBtn.textContent = "Log In";
+    userBadge.textContent = "";
+    userBadge.classList.add("hidden");
+  }
+}
+
+function switchAuthTab(mode) {
+  const tabLogin = document.getElementById("tab-login");
+  const tabRegister = document.getElementById("tab-register");
+  const loginForm = document.getElementById("loginForm");
+  const registerForm = document.getElementById("registerForm");
+
+  if (mode === "register") {
+    tabRegister.classList.add("active");
+    tabLogin.classList.remove("active");
+    registerForm.classList.remove("hidden");
+    loginForm.classList.add("hidden");
+  } else {
+    tabLogin.classList.add("active");
+    tabRegister.classList.remove("active");
+    loginForm.classList.remove("hidden");
+    registerForm.classList.add("hidden");
+  }
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const identifier = document.getElementById("loginEmail").value.trim();
+  const password = document.getElementById("loginPassword").value;
+
+  if (!identifier || !password) {
+    showFeedback("Please enter both your email/username and password.", "error");
+    return;
+  }
+
+  try {
+    if (USE_MOCK_DATA) {
+      setAuthSession("mock-jwt-token", identifier);
+      document.getElementById("loginForm").reset();
+      showFeedback(`Logged in as ${identifier}.`);
+      return;
+    }
+
+    const response = await fetch(`${API_BASE_URL}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: identifier, password })
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.token) {
+      throw new Error(data.message || `Login failed (HTTP ${response.status})`);
+    }
+
+    setAuthSession(data.token, data.user || identifier);
+    document.getElementById("loginForm").reset();
+    showFeedback(`Welcome back, ${data.user || identifier}!`);
+  } catch (err) {
+    showFeedback(`Unable to log in: ${err.message}`, "error");
+  }
+}
+
+async function handleRegister(e) {
+  e.preventDefault();
+  const name = document.getElementById("regName").value.trim();
+  const email = document.getElementById("regEmail").value.trim();
+  const password = document.getElementById("regPassword").value;
+
+  if (!name || !email || password.length < 6) {
+    showFeedback("Please complete all fields (password must be at least 6 characters).", "error");
+    return;
+  }
+
+  try {
+    if (USE_MOCK_DATA) {
+      setAuthSession("mock-jwt-token", email);
+      document.getElementById("registerForm").reset();
+      showFeedback(`Account created for ${name} (${email}).`);
+      return;
+    }
+
+    const response = await fetch(`${API_BASE_URL}/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, email, password })
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || `Registration failed (HTTP ${response.status})`);
+    }
+
+    if (data.token) {
+      setAuthSession(data.token, data.user || email);
+      document.getElementById("registerForm").reset();
+      showFeedback("Account created and signed in!");
+    } else {
+      document.getElementById("registerForm").reset();
+      switchAuthTab("login");
+      document.getElementById("loginEmail").value = email;
+      showFeedback("Account created! Please log in with your credentials.");
+    }
+  } catch (err) {
+    showFeedback(`Registration error: ${err.message}`, "error");
+  }
+}
+
 function renderSensorCard(prefix, data) {
   document.getElementById(`${prefix}-temp`).textContent = `${Number(data.temperature).toFixed(1)} °C`;
   document.getElementById(`${prefix}-hum`).textContent = `${Number(data.humidity).toFixed(1)} %`;
@@ -52,13 +201,11 @@ function renderSensorCard(prefix, data) {
   document.getElementById(`${prefix}-reported-led`).textContent = data.outputState.toUpperCase();
   document.getElementById(`${prefix}-updated`).textContent = data.updatedAt;
 
-  // Update LED badge styling based on reported outputState
   const badge = document.getElementById(`${prefix}-stage-badge`);
   const stageText = document.getElementById(`${prefix}-stage-text`);
   badge.className = `stage-badge stage-${data.outputState.toLowerCase()}`;
   stageText.textContent = data.outputState.toUpperCase();
 
-  // Populate threshold inputs if currently empty so user sees active values
   const goodInput = document.getElementById(`${prefix}-good`);
   const badInput = document.getElementById(`${prefix}-bad`);
   const terribleInput = document.getElementById(`${prefix}-terrible`);
@@ -67,9 +214,6 @@ function renderSensorCard(prefix, data) {
   if (!terribleInput.value && data.thresholds) terribleInput.value = data.thresholds.terrible;
 }
 
-/**
- * Calculates and displays |Sensor 1 - Sensor 2| temperature and humidity differences
- */
 function renderBalanceComparison(s1, s2) {
   if (!s1 || !s2) return;
 
@@ -86,10 +230,10 @@ function renderBalanceComparison(s1, s2) {
       : `${warmerZone} is warmer by ${tempDiff} °C, with a ${humDiff}% relative humidity spread.`;
 }
 
-/**
- * Fetches latest telemetry and reported states for both nodes from AWS API Gateway
- */
 async function fetchNodeData() {
+  const session = getAuthSession();
+  if (!session) return;
+
   try {
     if (USE_MOCK_DATA) {
       renderSensorCard("s1", mockState[DEVICES.sensor1]);
@@ -98,10 +242,15 @@ async function fetchNodeData() {
       return;
     }
 
-    const token = localStorage.getItem("authToken");
     const response = await fetch(`${API_BASE_URL}/nodes`, {
-      headers: { Authorization: `Bearer ${token}` }
+      headers: { Authorization: `Bearer ${session.token}` }
     });
+
+    if (response.status === 401 || response.status === 403) {
+      clearAuthSession();
+      showFeedback("Session expired or unauthorized. Please log in again.", "error");
+      return;
+    }
 
     if (!response.ok) {
       throw new Error(`Server returned HTTP ${response.status}`);
@@ -119,10 +268,13 @@ async function fetchNodeData() {
   }
 }
 
-/**
- * Sends updated thresholds and mode/manual command for a specific node
- */
 async function updateSensorSettings(prefix, deviceId) {
+  const session = getAuthSession();
+  if (!session) {
+    showFeedback("You must be logged in to update thresholds or send commands.", "error");
+    return;
+  }
+
   const good = parseFloat(document.getElementById(`${prefix}-good`).value);
   const bad = parseFloat(document.getElementById(`${prefix}-bad`).value);
   const terrible = parseFloat(document.getElementById(`${prefix}-terrible`).value);
@@ -148,7 +300,6 @@ async function updateSensorSettings(prefix, deviceId) {
 
   try {
     if (USE_MOCK_DATA) {
-      // Simulate command delivery; reported state updates after device acknowledges
       mockState[deviceId].thresholds = { good, bad, terrible };
       mockState[deviceId].mode = mode;
       if (mode === "manual") {
@@ -163,27 +314,46 @@ async function updateSensorSettings(prefix, deviceId) {
       return;
     }
 
-    const token = localStorage.getItem("authToken");
     const response = await fetch(`${API_BASE_URL}/nodes/${deviceId}/command`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`
+        Authorization: `Bearer ${session.token}`
       },
       body: JSON.stringify(commandBody)
     });
+
+    if (response.status === 401 || response.status === 403) {
+      clearAuthSession();
+      showFeedback("Authentication required. Please log in again.", "error");
+      return;
+    }
 
     if (!response.ok) {
       throw new Error(`Command rejected (HTTP ${response.status})`);
     }
 
     showFeedback(`Command sent to ${deviceId}. Waiting for device reported state...`);
-    // Poll shortly after so UI reflects the actual reported state from DynamoDB
     setTimeout(fetchNodeData, 1500);
   } catch (err) {
     showFeedback(`Failed to send command to ${deviceId}: ${err.message}`, "error");
   }
 }
+
+// Auth & Navigation Event Listeners
+document.getElementById("tab-login").addEventListener("click", () => switchAuthTab("login"));
+document.getElementById("tab-register").addEventListener("click", () => switchAuthTab("register"));
+document.getElementById("loginForm").addEventListener("submit", handleLogin);
+document.getElementById("registerForm").addEventListener("submit", handleRegister);
+
+document.getElementById("authBtn").addEventListener("click", () => {
+  if (getAuthSession()) {
+    clearAuthSession();
+    showFeedback("You have been logged out.");
+  } else {
+    switchAuthTab("login");
+  }
+});
 
 // Enable/disable manual LED selector based on mode dropdown
 ["s1", "s2"].forEach(prefix => {
@@ -205,6 +375,5 @@ document.getElementById("form-sensor-2").addEventListener("submit", e => {
   updateSensorSettings("s2", DEVICES.sensor2);
 });
 
-// Initial load + poll every 3 seconds for real-time updates
-fetchNodeData();
-setInterval(fetchNodeData, 3000);
+// Initialize auth state on page load
+updateAuthUI();
