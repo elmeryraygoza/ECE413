@@ -249,6 +249,59 @@
         <p class="balance-summary" id="balance-summary">Waiting for readings from both SHT31 nodes...</p>
       </div>
     </section>
+    <!-- PROJECT & TEAM SECTION -->
+    <section class="card about-section" id="about">
+      <div class="section-header">
+        <span class="pill-tag">Project &amp; Team</span>
+        <h2>Dual-Zone Climate Balance System &amp; Team</h2>
+        <p class="section-subtitle">
+          How our application monitors temperature and humidity balance across two areas, connects hardware to AWS, and divides team responsibilities.
+        </p>
+      </div>
+
+      <div class="about-grid">
+        <article class="about-block">
+          <h3>Application, Sensors, Outputs &amp; Automatic Control</h3>
+          <p>
+            Our team built a <strong>Dual-Zone Climate Balance Monitor</strong> to track and compare temperature and relative humidity between two separate zones (Zone A and Zone B). Each node uses an <strong>SHT31</strong> digital temperature and humidity sensor paired with status <strong>LEDs</strong> indicating <strong>Good</strong>, <strong>Bad</strong>, and <strong>Terrible</strong> stages.
+          </p>
+          <p>
+            In <strong>Automatic</strong> mode, each node evaluates its SHT31 readings against configurable Good, Bad, and Terrible thresholds to drive its zone LEDs automatically—allowing users to monitor climate balance and spot drift between areas while still supporting manual overrides and returning to automatic sensor-driven control.
+          </p>
+        </article>
+
+        <article class="about-block">
+          <h3>System Connection &amp; Data Flow</h3>
+          <ol class="flow-list">
+            <li><strong>Sensor Nodes (2x nRF52840 + SHT31):</strong> Periodically read temperature and humidity, evaluate automatic threshold rules, drive Good/Bad/Terrible LEDs, and communicate over <strong>BLE</strong> using unique device IDs.</li>
+            <li><strong>Gateway (ESP32-S3):</strong> Connects to both nRF52840 nodes over BLE, publishes telemetry payloads to <strong>AWS IoT Core</strong> over MQTT/TLS, and routes device-specific commands back to the matching node.</li>
+            <li><strong>AWS Cloud (IoT Core, DynamoDB, Lambda, API Gateway):</strong> An IoT Rule stores telemetry and reported state in <strong>DynamoDB</strong>, while <strong>Lambda</strong> and <strong>API Gateway</strong> serve authenticated node data and publish control commands.</li>
+            <li><strong>Web Application:</strong> Displays real-time readings for Sensor 1 and Sensor 2, calculates temperature (ΔT) and humidity (ΔRH) differences, and lets authenticated users update thresholds and modes.</li>
+          </ol>
+        </article>
+      </div>
+
+      <div class="team-block">
+        <h3>Team Members &amp; Contributions</h3>
+        <div class="team-grid">
+          <div class="team-card">
+            <span class="team-role-tag">Front-End Web</span>
+            <h4>Miguel Sena</h4>
+            <p>Front-End Web Page development and implementation.</p>
+          </div>
+          <div class="team-card">
+            <span class="team-role-tag">System &amp; Hardware</span>
+            <h4>Elmer Raygoza</h4>
+            <p>System Implementation and Hardware Integration.</p>
+          </div>
+          <div class="team-card">
+            <span class="team-role-tag">Docs &amp; System Support</span>
+            <h4>Mohammad Sami</h4>
+            <p>Documentation and Assistance with overall system.</p>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <script src="app.js"></script>
