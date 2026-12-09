@@ -10,6 +10,7 @@ const DEVICES = {
   sensor2: "nrf52840-node-2"
 };
 
+const USERS_STORAGE_KEY = "climateBalanceUsers";
 let pollTimer = null;
 
 // Local mock state so you can test login & dashboard immediately before AWS is wired up
@@ -42,6 +43,27 @@ function showFeedback(message, type = "success") {
   showFeedback._timer = setTimeout(() => {
     banner.classList.add("hidden");
   }, 4500);
+}
+
+function getRegisteredUsers() {
+  try {
+    const raw = localStorage.getItem(USERS_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRegisteredUsers(users) {
+  localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
+}
+
+async function hashPassword(password) {
+  const data = new TextEncoder().encode(password);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map(b => b.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 function getAuthSession() {
@@ -114,7 +136,7 @@ function switchAuthTab(mode) {
 
 async function handleLogin(e) {
   e.preventDefault();
-  const identifier = document.getElementById("loginEmail").value.trim();
+  const identifier = document.getElementById("loginEmail").value.trim().toLowerCase();
   const password = document.getElementById("loginPassword").value;
 
   if (!identifier || !password) {
@@ -124,9 +146,21 @@ async function handleLogin(e) {
 
   try {
     if (USE_MOCK_DATA) {
-      setAuthSession("mock-jwt-token", identifier);
+      const users = getRegisteredUsers();
+      const passwordHash = await hashPassword(password);
+      const matchedUser = users.find(
+        u => u.email === identifier && u.passwordHash === passwordHash
+      );
+
+      if (!matchedUser) {
+        clearAuthSession();
+        showFeedback("Invalid username/email or password. Create an account first if you haven't registered.", "error");
+        return;
+      }
+
+      setAuthSession(`mock-token-${btoa(matchedUser.email)}`, matchedUser.name || matchedUser.email);
       document.getElementById("loginForm").reset();
-      showFeedback(`Logged in as ${identifier}.`);
+      showFeedback(`Logged in as ${matchedUser.name || matchedUser.email}.`);
       return;
     }
 
@@ -138,7 +172,8 @@ async function handleLogin(e) {
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.token) {
-      throw new Error(data.message || `Login failed (HTTP ${response.status})`);
+      clearAuthSession();
+      throw new Error(data.message || "Invalid credentials.");
     }
 
     setAuthSession(data.token, data.user || identifier);
@@ -152,7 +187,7 @@ async function handleLogin(e) {
 async function handleRegister(e) {
   e.preventDefault();
   const name = document.getElementById("regName").value.trim();
-  const email = document.getElementById("regEmail").value.trim();
+  const email = document.getElementById("regEmail").value.trim().toLowerCase();
   const password = document.getElementById("regPassword").value;
 
   if (!name || !email || password.length < 6) {
@@ -162,9 +197,22 @@ async function handleRegister(e) {
 
   try {
     if (USE_MOCK_DATA) {
-      setAuthSession("mock-jwt-token", email);
+      const users = getRegisteredUsers();
+      const alreadyExists = users.some(u => u.email === email);
+
+      if (alreadyExists) {
+        showFeedback("An account with that email/username already exists. Please log in.", "error");
+        return;
+      }
+
+      const passwordHash = await hashPassword(password);
+      users.push({ name, email, passwordHash });
+      saveRegisteredUsers(users);
+
       document.getElementById("registerForm").reset();
-      showFeedback(`Account created for ${name} (${email}).`);
+      switchAuthTab("login");
+      document.getElementById("loginEmail").value = email;
+      showFeedback(`Account created for ${email}. Please log in to continue.`);
       return;
     }
 
@@ -179,16 +227,10 @@ async function handleRegister(e) {
       throw new Error(data.message || `Registration failed (HTTP ${response.status})`);
     }
 
-    if (data.token) {
-      setAuthSession(data.token, data.user || email);
-      document.getElementById("registerForm").reset();
-      showFeedback("Account created and signed in!");
-    } else {
-      document.getElementById("registerForm").reset();
-      switchAuthTab("login");
-      document.getElementById("loginEmail").value = email;
-      showFeedback("Account created! Please log in with your credentials.");
-    }
+    document.getElementById("registerForm").reset();
+    switchAuthTab("login");
+    document.getElementById("loginEmail").value = email;
+    showFeedback("Account created! Please log in with your credentials.");
   } catch (err) {
     showFeedback(`Registration error: ${err.message}`, "error");
   }
@@ -353,6 +395,13 @@ document.getElementById("authBtn").addEventListener("click", () => {
   } else {
     switchAuthTab("login");
   }
+});
+
+document.querySelectorAll(".nav-links a").forEach(link => {
+  link.addEventListener("click", () => {
+    document.querySelectorAll(".nav-links a").forEach(a => a.classList.remove("active"));
+    link.classList.add("active");
+  });
 });
 
 // Enable/disable manual LED selector based on mode dropdown
