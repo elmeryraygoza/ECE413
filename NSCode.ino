@@ -1,7 +1,7 @@
 #include <Wire.h>
 #include <Adafruit_SHT31.h>
+#include <bluefruit.h>
 
-/*
 Adafruit_SHT31 sht31 = Adafruit_SHT31();
 
 const int GREEN_LED = 2;
@@ -13,6 +13,8 @@ const float MAX_HUMIDITY = 60.0;
 const char* DEVICE_ID = "NODE_001";
 
 bool sensorFound = false;
+
+BLEUart bleuart;
 
 void setup() {
   Serial.begin(115200);
@@ -45,6 +47,32 @@ void setup() {
     Serial.println("ERROR: SHT31 sensor not found!");
   }
 }
+
+// Initialize Bluetooth Low Energy
+Bluefruit.begin();
+
+Bluefruit.setName(DEVICE_ID);
+
+bleuart.begin();
+
+// Configure BLE advertising
+Bluefruit.Advertising.addFlags(
+    BLE_GAP_ADV_FLAGS_LE_ONLY_GENERAL_DISC_MODE
+);
+
+Bluefruit.Advertising.addTxPower();
+
+Bluefruit.Advertising.addService(bleuart);
+
+Bluefruit.ScanResponse.addName();
+
+Bluefruit.Advertising.restartOnDisconnect(true);
+
+Bluefruit.Advertising.setInterval(32, 244);
+
+Bluefruit.Advertising.start(0);
+
+Serial.println("Bluetooth advertising started!");
 
 void loop() {
 
@@ -93,10 +121,23 @@ void loop() {
     Serial.println("Humidity status: BAD");
   }
 
+  // Send sensor data through BLE
+if (Bluefruit.connected()) {
+
+    bleuart.print(DEVICE_ID);
+    bleuart.print(",");
+
+    bleuart.print(temperature, 2);
+    bleuart.print(",");
+
+    bleuart.println(humidity, 2);
+}
+
   delay(2000);
 }
-*/
 
+
+/*
 #include <Wire.h>
 
 void setup() {
@@ -139,3 +180,4 @@ void loop() {
   Serial.println("--------------------");
   delay(3000);
 }
+*/
