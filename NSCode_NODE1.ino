@@ -1,99 +1,139 @@
 
+#include <Arduino.h>
+#include <Adafruit_TinyUSB.h>
 #include <Wire.h>
 #include <Adafruit_SHT31.h>
 #include <bluefruit.h>
 #include <ArduinoJson.h>
+#include <nrf_gpio.h>
 
-// ==================================================
-// DEVICE CONFIGURATION
-// ==================================================
+// ================= DEVICE CONFIGURATION =================
 
 const char* DEVICE_ID = "NODE_001";
 
-const unsigned long SENSOR_INTERVAL = 2000;
+// Change to NODE_002 for the second board.
 
-unsigned long lastReading = 0;
+// ================= GPIO CONFIGURATION =================
+
+const uint32_t GREEN_LED  = NRF_GPIO_PIN_MAP(0, 6);
+const uint32_t YELLOW_LED = NRF_GPIO_PIN_MAP(0, 8);
+const uint32_t RED_LED    = NRF_GPIO_PIN_MAP(0, 22);
+
+// ================= SENSOR CONFIGURATION =================
+
+Adafruit_SHT31 sht31 = Adafruit_SHT31();
 
 bool sensorFound = false;
 
-// ==================================================
-// SENSOR AND BLUETOOTH OBJECTS
-// ==================================================
+float temperature = NAN;
+float humidity = NAN;
 
-Adafruit_SHT31 sht31 = Adafruit_SHT31();
+const unsigned long SENSOR_INTERVAL = 2000;
+unsigned long lastReading = 0;
+
+// ================= OPERATING SETTINGS =================
+
+String operatingMode = "auto";
+String manualOutput = "good";
+String outputState = "off";
+
+float goodThreshold = 24.0;
+float badThreshold = 26.0;
+float terribleThreshold = 28.0;
+
+// ================= BLUETOOTH =================
 
 BLEUart bleuart;
 
 String commandBuffer = "";
-
 bool discardCommand = false;
 
-// ==================================================
-// BLUETOOTH CONNECTION CALLBACK
-// ==================================================
+// ================= LED CONTROL =================
 
-void connect_callback(uint16_t conn_handle) {
+void allOff() {
+  nrf_gpio_pin_clear(GREEN_LED);
+  nrf_gpio_pin_clear(YELLOW_LED);
+  nrf_gpio_pin_clear(RED_LED);
+}
 
-  Serial.println();
-  Serial.println("BLE CENTRAL CONNECTED");
+void setLED(String state) {
 
-  BLEConnection* connection =
-    Bluefruit.Connection(conn_handle);
+  allOff();
 
-  if (connection != nullptr) {
+  if (state == "good") {
+    nrf_gpio_pin_set(GREEN_LED);
+  }
+  else if (state == "bad") {
+    nrf_gpio_pin_set(YELLOW_LED);
+  }
+  else if (state == "terrible") {
+    nrf_gpio_pin_set(RED_LED);
+  }
 
-    char centralName[32] = {0};
-
-    connection->getPeerName(
-      centralName,
-      sizeof(centralName)
-    );
-
-    Serial.print("Connected to: ");
-    Serial.println(centralName);
+  // Report the GPIO output latch state
+  if (nrf_gpio_pin_out_read(GREEN_LED)) {
+    outputState = "good";
+  }
+  else if (nrf_gpio_pin_out_read(YELLOW_LED)) {
+    outputState = "bad";
+  }
+  else if (nrf_gpio_pin_out_read(RED_LED)) {
+    outputState = "terrible";
+  }
+  else {
+    outputState = "off";
   }
 }
 
-// ==================================================
-// BLUETOOTH DISCONNECTION CALLBACK
-// ==================================================
+void updateLED() {
 
-void disconnect_callback(
-  uint16_t conn_handle,
-  uint8_t reason
-) {
+  if (operatingMode == "manual") {
+    setLED(manualOutput);
+    return;
+  }
 
-  Serial.println();
-  Serial.println("BLE CENTRAL DISCONNECTED");
+  if (isnan(temperature)) {
+    setLED("off");
+    return;
+  }
 
-  Serial.print("Disconnect reason: 0x");
-  Serial.println(reason, HEX);
-
-  Serial.println("Restarting advertising...");
+  if (temperature <= goodThreshold) {
+    setLED("good");
+  }
+  else if (temperature <= badThreshold) {
+    setLED("bad");
+  }
+  else {
+    setLED("terrible");
+  }
 }
 
-// ==================================================
-// BLUETOOTH NOTIFICATION CALLBACK
-// ==================================================
+// ================= BLE CALLBACKS =================
+
+void connect_callback(uint16_t conn_handle) {
+  Serial.println("BLE CENTRAL CONNECTED");
+}
+
+void disconnect_callback(
+    uint16_t conn_handle,
+    uint8_t reason) {
+
+  Serial.println("BLE CENTRAL DISCONNECTED");
+}
 
 void notify_callback(
-  uint16_t conn_handle,
-  bool enabled
-) {
+    uint16_t conn_handle,
+    bool enabled) {
 
   if (enabled) {
-
     Serial.println("BLE notifications enabled");
-
-  } else {
-
+  }
+  else {
     Serial.println("BLE notifications disabled");
   }
 }
 
-// ==================================================
-// START BLUETOOTH ADVERTISING
-// ==================================================
+// ================= BLE ADVERTISING =================
 
 void startAdvertising() {
 
@@ -102,29 +142,19 @@ void startAdvertising() {
   );
 
   Bluefruit.Advertising.addTxPower();
-
   Bluefruit.Advertising.addService(bleuart);
 
   Bluefruit.ScanResponse.addName();
 
-  // Automatically advertise again after disconnect
-
   Bluefruit.Advertising.restartOnDisconnect(true);
-
   Bluefruit.Advertising.setInterval(32, 244);
-
   Bluefruit.Advertising.setFastTimeout(30);
-
-  // Advertise indefinitely
-
   Bluefruit.Advertising.start(0);
 
   Serial.println("Bluetooth advertising started");
 }
 
-// ==================================================
-// PROCESS INCOMING BLUETOOTH COMMANDS
-// ==================================================
+// ================= PROCESS AWS COMMAND =================
 
 void processCommand(String message) {
 
@@ -138,49 +168,100 @@ void processCommand(String message) {
     deserializeJson(doc, message);
 
   if (error) {
-
-    Serial.print("Invalid command JSON: ");
+    Serial.print("Invalid JSON: ");
     Serial.println(error.c_str());
-
     return;
   }
 
   String targetDevice = doc["deviceId"] | "";
 
   if (targetDevice != DEVICE_ID) {
-
-    Serial.println("Command is for another node");
-
+    Serial.println("Incorrect device ID");
     return;
   }
 
-  Serial.println("Command matches this node");
+  String requestedMode = doc["mode"] | "";
+  String requestedOutput = doc["manualOutput"] | "";
 
-  String mode = doc["mode"] | "";
+  // Validate operating mode
+  if (requestedMode != "auto" &&
+      requestedMode != "manual") {
 
-  String manualOutput = doc["manualOutput"] | "";
+    Serial.println("Invalid operating mode");
+    return;
+  }
 
-  Serial.print("Requested mode: ");
-  Serial.println(mode);
+  // Validate manual output
+  if (requestedMode == "manual") {
 
-  Serial.print("Requested output: ");
-  Serial.println(manualOutput);
+    if (requestedOutput != "good" &&
+        requestedOutput != "bad" &&
+        requestedOutput != "terrible") {
 
-  // LED control is intentionally removed.
-  // Commands are received and displayed for testing.
+      Serial.println("Invalid manual output");
+      return;
+    }
+  }
+
+  // Validate new thresholds
+  float newGood = goodThreshold;
+  float newBad = badThreshold;
+  float newTerrible = terribleThreshold;
+
+  if (!doc["thresholds"].isNull()) {
+
+    newGood =
+      doc["thresholds"]["good"] | goodThreshold;
+
+    newBad =
+      doc["thresholds"]["bad"] | badThreshold;
+
+    newTerrible =
+      doc["thresholds"]["terrible"] |
+      terribleThreshold;
+
+    if (!isfinite(newGood) ||
+        !isfinite(newBad) ||
+        !isfinite(newTerrible) ||
+        newGood < -40 ||
+        newTerrible > 125 ||
+        !(newGood < newBad &&
+          newBad < newTerrible)) {
+
+      Serial.println("Invalid thresholds");
+      return;
+    }
+  }
+
+  // Apply validated settings
+  operatingMode = requestedMode;
+
+  if (operatingMode == "manual") {
+    manualOutput = requestedOutput;
+  }
+
+  goodThreshold = newGood;
+  badThreshold = newBad;
+  terribleThreshold = newTerrible;
+
+  updateLED();
+
+  Serial.println("Command applied successfully");
+
+  Serial.print("Operating mode: ");
+  Serial.println(operatingMode);
+
+  Serial.print("LED output: ");
+  Serial.println(outputState);
 }
 
-// ==================================================
-// RECEIVE BLUETOOTH DATA
-// ==================================================
+// ================= RECEIVE BLE DATA =================
 
 void readBluetooth() {
 
   if (!Bluefruit.connected()) {
-
     commandBuffer = "";
     discardCommand = false;
-
     return;
   }
 
@@ -204,18 +285,16 @@ void readBluetooth() {
 
       commandBuffer = "";
       discardCommand = false;
+    }
 
-    } else if (incoming != '\r' &&
-               !discardCommand) {
+    else if (incoming != '\r' &&
+             !discardCommand) {
 
       if (commandBuffer.length() < 511) {
-
         commandBuffer += incoming;
-
-      } else {
-
+      }
+      else {
         Serial.println("Command buffer overflow");
-
         commandBuffer = "";
         discardCommand = true;
       }
@@ -223,10 +302,7 @@ void readBluetooth() {
   }
 }
 
-// ==================================================
-// SEND BLUETOOTH TELEMETRY
-// ==================================================
-
+// ================= SEND BLE TELEMETRY =================
 
 void sendBluetooth(String message) {
 
@@ -242,8 +318,6 @@ void sendBluetooth(String message) {
 
   message += "\n";
 
-  Serial.println("Sending BLE telemetry...");
-
   size_t offset = 0;
 
   while (offset < message.length()) {
@@ -255,11 +329,11 @@ void sendBluetooth(String message) {
 
     size_t remaining = message.length() - offset;
 
-    size_t chunkSize = remaining > 20 ? 20 : remaining;
+    size_t chunkSize =
+      remaining > 20 ? 20 : remaining;
 
     size_t sent = 0;
 
-    // Retry unsuccessful transmissions
     for (int attempt = 0; attempt < 10; attempt++) {
 
       sent = bleuart.write(
@@ -282,51 +356,47 @@ void sendBluetooth(String message) {
 
     offset += sent;
 
-    Serial.print("BLE bytes sent: ");
-    Serial.println(sent);
-
-    Serial.print("Total bytes sent: ");
-    Serial.print(offset);
-    Serial.print("/");
-    Serial.println(message.length());
-
     delay(100);
   }
 
   Serial.println("BLE telemetry transmission finished");
 }
 
-
-// ==================================================
-// READ SHT31 SENSOR
-// ==================================================
+// ================= SENSOR TELEMETRY =================
 
 void readSensor() {
 
   if (!sensorFound) {
 
-    Serial.println("SHT31 sensor unavailable");
+    Serial.println("SHT31 unavailable");
 
     sensorFound = sht31.begin(0x44);
 
+    temperature = NAN;
+    humidity = NAN;
+
+    updateLED();
     return;
   }
 
-  float temperature = sht31.readTemperature();
-
-  float humidity = sht31.readHumidity();
-
-  // Validate sensor readings
+  temperature = sht31.readTemperature();
+  humidity = sht31.readHumidity();
 
   if (isnan(temperature) || isnan(humidity)) {
 
-    Serial.println("Failed to read SHT31 sensor");
+    Serial.println("Failed to read SHT31");
 
+    temperature = NAN;
+    updateLED();
+
+    sensorFound = false;
     return;
   }
 
-  // Create JSON telemetry
+  // Update physical LEDs
+  updateLED();
 
+  // Construct flat JSON telemetry
   JsonDocument doc;
 
   doc["deviceId"] = DEVICE_ID;
@@ -337,66 +407,73 @@ void readSensor() {
   doc["humidity"] =
     roundf(humidity * 100.0f) / 100.0f;
 
+  doc["mode"] = operatingMode;
+  doc["outputState"] = outputState;
+
+  if (operatingMode == "manual") {
+    doc["manualOutput"] = manualOutput;
+  }
+  else {
+    doc["manualOutput"] = nullptr;
+  }
+
+  doc["goodThreshold"] = goodThreshold;
+  doc["badThreshold"] = badThreshold;
+  doc["terribleThreshold"] = terribleThreshold;
+
   String message;
 
   serializeJson(doc, message);
-
-  // Display readings locally
 
   Serial.println();
   Serial.print("Sensor data: ");
   Serial.println(message);
 
-  // Send readings to ESP32
-
   sendBluetooth(message);
 }
 
-// ==================================================
-// SETUP
-// ==================================================
+// ================= SETUP =================
 
 void setup() {
 
-  Serial.begin(115200);
+  // Initialize LEDs
+  nrf_gpio_cfg_output(GREEN_LED);
+  nrf_gpio_cfg_output(YELLOW_LED);
+  nrf_gpio_cfg_output(RED_LED);
 
-  // Wait up to 5 seconds for USB Serial
+  allOff();
+
+  // Initialize USB Serial
+  Serial.begin(115200);
 
   unsigned long startTime = millis();
 
   while (!Serial &&
          millis() - startTime < 5000) {
-
     delay(10);
   }
 
   Serial.println();
   Serial.println("==========================");
-  Serial.println("Starting sensor node");
+  Serial.println("CLIMATE SENSOR NODE V3");
   Serial.println(DEVICE_ID);
   Serial.println("==========================");
 
-  // ---------------- SHT31 SENSOR ----------------
-
+  // Initialize SHT31
   Wire.begin();
 
   sensorFound = sht31.begin(0x44);
 
   if (sensorFound) {
-
     Serial.println("SHT31 detected!");
-
-  } else {
-
+  }
+  else {
     Serial.println("ERROR: SHT31 not detected");
   }
 
-  // ---------------- BLUETOOTH ----------------
-
+  // Initialize Bluetooth
   Bluefruit.begin(1, 0);
-
   Bluefruit.setName(DEVICE_ID);
-
   Bluefruit.setTxPower(4);
 
   Bluefruit.Periph.setConnectCallback(
@@ -409,24 +486,20 @@ void setup() {
 
   bleuart.begin();
 
-  bleuart.setNotifyCallback(notify_callback);
+  bleuart.setNotifyCallback(
+    notify_callback
+  );
 
   startAdvertising();
 
   Serial.println("Node setup complete");
 }
 
-// ==================================================
-// MAIN LOOP
-// ==================================================
+// ================= MAIN LOOP =================
 
 void loop() {
 
-  // Check for incoming commands from ESP32
-
   readBluetooth();
-
-  // Read and transmit sensor data every 2 seconds
 
   if (millis() - lastReading >= SENSOR_INTERVAL) {
 
