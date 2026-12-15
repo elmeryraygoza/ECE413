@@ -147,13 +147,19 @@ Miguel Sena worked on front-end development and the website. Elmer Raygoza worke
 ## References 
 ### AI disclosure 
 AWS IoT documentation
+
 Amazon Cognito documentation
+
 Adafruit SHT31 guide
+
 AWS Tutorial Video
+
 AWS Lambda Video
+
 AWS Cognito Video
 
 AI assistance: ChatGPT was used for integration and debugging. 
+
 AI assistance: ChatGPT automatically authorizing users for Cognito “Lambda file “ClimateAutoConfirmUser”
 
 
