@@ -113,6 +113,43 @@ One issue we noticed during testing was a small delay between the sensor reading
 |Manual override            | Manual override button works and successfully switches the light on the physical hardware and website interface (Green/Yellow/Red)       |
 |LED demonstration on board | Physical LEDs are accurate to the website display (green matches green, yellow matches yellow, red matches red) |
 
+## Lessons Learned
+● We learned that the device IDs have to match in the hardware, AWS, and website for the correct sensor data to appear. 
+● We learned how to use I2C to read temperature and humidity from the SHT31 sensor. 
+● We learned how BLE connects the sensor nodes to the ESP32 and how MQTT allows the gateway to communicate with AWS. 
+● Using the serial monitor helped us check if the sensors were producing valid data before looking for problems in the website. 
+● We learned that sending a command and seeing the updated device status are separate steps, and there can be a delay between them. 
+
+## Challenges
+● The hardware and website originally used different device names. The team corrected the mismatch by making the identifiers consistent. 
+● At one point the website displayed NaN even though the serial monitor showed valid readings. The team investigated the data field names and integration.Later on, we were able to get numeric readings. 
+● Getting the ESP32 connected to AWS took troubleshooting. The team eventually showed a successful AWS IoT connection. 
+
+## Team Contributions
+Miguel Sena worked on front-end development and the website. Elmer Raygoza worked on the hardware, system integration, and cloud connection. Moamin Sami worked on the documentation and assistance with the overall system.
+
+
+| Component       | Miguel       Elmer       Moamin | Total | 
+|-----------------|---------------------------------|-------|
+| Hardware        |  33%          33%          33%  |  100% |
+| Firmware        |  33%          33%          33%  |  100% |
+| Cloud Backend   |  33%          33%          33%  |  100% |
+| Wep Application |  33%          33%          33%  |  100% |
+| Documentation   |  33%          33%          33%  |  100% |
+| Demonstration   |  33%          33%          33%  |  100% |
+
+## References 
+### AI disclosure 
+AWS IoT documentation
+Amazon Cognito documentation
+Adafruit SHT31 guide
+AWS Tutorial Video
+AWS Lambda Video
+AWS Cognito Video
+
+AI assistance: ChatGPT was used for integration and debugging. 
+AI assistance: ChatGPT automatically authorizing users for Cognito “Lambda file “ClimateAutoConfirmUser”
+
 
 
 
