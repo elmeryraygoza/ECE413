@@ -62,6 +62,14 @@ The website uses HTML, CSS, and JavaScript for its layout, styling, and function
 ### Zone comparison 
 The temperature difference is the absolute value of T1 − T2. The humidity difference is the absolute value of RH1 − RH2. Because the humidity readings are already percentages, the difference is measured in percentage points. 
 
+## API Documentation 
+| Method and Endpoint             | Request Expected Response                                                     |
+|---------------------------------|-------------------------------------------------------------------------------|
+| POST /auth/register             |  Name, email, password Success or error                                       |
+| POST /auth/login                |   Email, password token and optional user data, or error                      |
+| GET /nodes                      |   Bearer token JSON array of sensor devices                                   |
+| POST /nodes/{deviceId}/command  |   Bearer token; device ID, mode, manual output, thresholds success or error   |
+| Device registration: [route]    |   [Method and required fields] [Actual response]                              |
 
 
 
