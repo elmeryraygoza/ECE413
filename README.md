@@ -96,6 +96,22 @@ The temperature difference is the absolute value of T1 − T2. The humidity diff
 |ClimateRegisterDevice  | Uses POST /nodes to link device to an account                                                 |
 |ClimateSendCommand     | Uses POST /nodes/command to send commands to the hardware                                     |
 
+## Results
+The system was able to collect temperature and humidity readings from two different areas and display them on the website. Both sensor nodes were identified using their unique device IDs, allowing their readings and settings to be displayed separately. 
+The communication between the sensor nodes, ESP32-S3 gateway, and AWS allowed sensor information to be displayed remotely without physically accessing the hardware. The website also calculated the temperature and humidity differences between the two areas, making it easier to compare their environmental conditions. 
+During testing, the automatic LED control responded to changes in temperature based on the selected thresholds. The website also provided options to adjust these thresholds and switch between automatic and manual operating modes for each sensor. 
+The account registration and login features were demonstrated, along with the ability to register and monitor individual sensor nodes. 
+One issue we noticed during testing was a small delay between the sensor readings changing and the updated values appearing on the website. Overall, the system demonstrated its main purpose of monitoring and comparing the environmental conditions of two separate areas through a single web application. 
+
+| Observerd Result          | Reading or Observation                                                                                 |
+|---------------------------|--------------------------------------------------------------------------------------------------------|
+|ESP32 to Bluetooth         | ESP32 receives the data from the nRF boards through bluetooth                                          |
+|ESP32 to WiFi              | ESP32 successfully transmits the data to the AWS servers through wifi.                                 |
+|NODE_001                   | Registered node successfully and readings come from SHT31 sensor                                       |
+|NODE_002                   | Registered node successfully and readings come from SHT31 sensor                                       |
+|Zone comparison            | live absolute temperature difference and relative humidity difference between Sensor 1 and Sensor 2    |
+|Manual override            | Manual override button works and successfully switches the light on the physical hardware and website interface (Green/Yellow/Red)       |
+|LED demonstration on board | Physical LEDs are accurate to the website display (green matches green, yellow matches yellow, red matches red) |
 
 
 
