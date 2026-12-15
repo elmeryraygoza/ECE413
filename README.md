@@ -71,5 +71,39 @@ The temperature difference is the absolute value of T1 − T2. The humidity diff
 | POST /nodes/{deviceId}/command  |   Bearer token; device ID, mode, manual output, thresholds success or error   |
 | Device registration: [route]    |   [Method and required fields] [Actual response]                              |
 
+## MQTT Topics
+| Device ID  | Telemetry Topic             | Command Topic             | 
+|------------|-----------------------------|---------------------------|
+| NODE_001   |  climate/NODE_001/telemetry |  climate/NODE_001/command |
+| NODE_002   |  climate/NODE_002/telemetry |  climate/NODE_002/command |
+
+## File Description
+| index.html | Contains the website layout, account forms, sensor panels, controls, and project information. |
+|style.css | Controls the layout, colors, forms, and responsive design. |
+|app.js  | Handles website data, account forms, polling, commands, and zone comparisons. |
+|NSCode_NODE1.ino | Reads the SHT31 and sends data over BLE for NODE_001. |
+|NSCode_NODE2.ino | Performs the same functions for NODE_002. |
+|ESP32_WIFI.ino | Connects both nodes to AWS and routes messages between BLE and MQTT. |
+|NSCode.ino | Earlier I2C scanner and sensor/LED testing code. |
+|aws.h  | Local Wi-Fi and AWS connection settings. Real credentials must not be submitted. |
+|package.json | Contains startup instructions and dependency information. |
+|package-lock.json | Contains project setup and submission information; needs final links and instructions. |
+|Lambda functions:| |
+|ClimateAutoConfrimUser |Automatically authorizes users for cognito. |
+|ClimateGetNodes |Uses GET /nodes to retried registered devices and sensor readings |
+|ClimateRegisterDevice | Uses POST /nodes to link device to an account |
+|ClimateSendCommand  | Uses POST /nodes/command to send commands to the hardware |
+
+
+
+
+
+
+
+
+
+
+
+ 
 
 
