@@ -11,18 +11,14 @@
 
 #include "aws.h"
 
-// ==================================================
 // AWS OBJECTS
-// ==================================================
 
 WiFiClientSecure secureClient;
 PubSubClient mqttClient(secureClient);
 
 const char* GATEWAY_ID = "ClimateGateway";
 
-// ==================================================
 // BLUETOOTH UUIDs
-// ==================================================
 
 static NimBLEUUID serviceUUID(
   "6E400001-B5A3-F393-E0A9-E50E24DCCA9E"
@@ -36,9 +32,7 @@ static NimBLEUUID txUUID(
   "6E400003-B5A3-F393-E0A9-E50E24DCCA9E"
 );
 
-// ==================================================
 // BLUETOOTH CLIENTS
-// ==================================================
 
 NimBLEClient* node1Client = nullptr;
 NimBLEClient* node2Client = nullptr;
@@ -58,9 +52,7 @@ struct TelemetryPacket {
 
 QueueHandle_t telemetryQueue = nullptr;
 
-// ==================================================
 // WIFI CONNECTION
-// ==================================================
 
 void connectWiFi() {
 
@@ -91,9 +83,7 @@ void connectWiFi() {
   }
 }
 
-// ==================================================
 // RECEIVE BLUETOOTH TELEMETRY
-// ==================================================
 
 void notificationCallback(
   NimBLERemoteCharacteristic* characteristic,
@@ -152,9 +142,7 @@ void notificationCallback(
   }
 }
 
-// ==================================================
 // CONNECT TO NRF52840 NODE
-// ==================================================
 
 bool connectNode(
   const NimBLEAdvertisedDevice* device,
@@ -238,9 +226,7 @@ bool connectNode(
   return true;
 }
 
-// ==================================================
 // SCAN FOR BOTH NRF52840 BOARDS
-// ==================================================
 
 void scanForNodes() {
 
@@ -316,9 +302,7 @@ void scanForNodes() {
   scanner->clearResults();
 }
 
-// ==================================================
 // RECEIVE AWS COMMANDS AND FORWARD OVER BLUETOOTH
-// ==================================================
 
 void mqttCallback(
   char* topic,
@@ -426,9 +410,7 @@ void mqttCallback(
   );
 }
 
-// ==================================================
 // AWS CONNECTION
-// ==================================================
 
 void connectAWS() {
 
@@ -488,9 +470,7 @@ void connectAWS() {
   }
 }
 
-// ==================================================
 // PUBLISH REAL SENSOR DATA TO AWS
-// ==================================================
 
 void publishTelemetry(String message, uint8_t sourceNode) {
 
@@ -548,9 +528,7 @@ void publishTelemetry(String message, uint8_t sourceNode) {
   }
 }
 
-// ==================================================
 // SETUP
-// ==================================================
 
 void setup() {
 
@@ -617,9 +595,7 @@ void setup() {
   Serial.println("Bluetooth initialized");
 }
 
-// ==================================================
 // MAIN LOOP
-// ==================================================
 
 void loop() {
 
@@ -645,14 +621,14 @@ void loop() {
     }
   }
 
-  // -------- PROCESS MQTT COMMANDS --------
+  //  PROCESS MQTT COMMANDS 
 
   if (mqttClient.connected()) {
 
     mqttClient.loop();
   }
 
-  // -------- BLUETOOTH CONNECTION --------
+  //  BLUETOOTH CONNECTION 
 
   if (millis() - lastScan >= 10000) {
 
@@ -661,7 +637,7 @@ void loop() {
     scanForNodes();
   }
 
-  // -------- FORWARD BLE DATA TO AWS --------
+  //  FORWARD BLE DATA TO AWS 
 
   TelemetryPacket packet;
 

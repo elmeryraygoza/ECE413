@@ -7,19 +7,19 @@
 #include <ArduinoJson.h>
 #include <nrf_gpio.h>
 
-// ================= DEVICE CONFIGURATION =================
+// Device Configuration
 
 const char* DEVICE_ID = "NODE_001";
 
 // Change to NODE_002 for the second board.
 
-// ================= GPIO CONFIGURATION =================
+// Pin Configuration
 
 const uint32_t GREEN_LED  = NRF_GPIO_PIN_MAP(0, 6);
 const uint32_t YELLOW_LED = NRF_GPIO_PIN_MAP(0, 8);
 const uint32_t RED_LED    = NRF_GPIO_PIN_MAP(0, 22);
 
-// ================= SENSOR CONFIGURATION =================
+// Sensor Configuration
 
 Adafruit_SHT31 sht31 = Adafruit_SHT31();
 
@@ -31,7 +31,7 @@ float humidity = NAN;
 const unsigned long SENSOR_INTERVAL = 2000;
 unsigned long lastReading = 0;
 
-// ================= OPERATING SETTINGS =================
+// Operating Setting
 
 String operatingMode = "auto";
 String manualOutput = "good";
@@ -41,14 +41,14 @@ float goodThreshold = 24.0;
 float badThreshold = 26.0;
 float terribleThreshold = 28.0;
 
-// ================= BLUETOOTH =================
+// Bluetooth
 
 BLEUart bleuart;
 
 String commandBuffer = "";
 bool discardCommand = false;
 
-// ================= LED CONTROL =================
+// LED Control
 
 void allOff() {
   nrf_gpio_pin_clear(GREEN_LED);
@@ -108,7 +108,7 @@ void updateLED() {
   }
 }
 
-// ================= BLE CALLBACKS =================
+// Blueooth Commands
 
 void connect_callback(uint16_t conn_handle) {
   Serial.println("BLE CENTRAL CONNECTED");
@@ -133,7 +133,7 @@ void notify_callback(
   }
 }
 
-// ================= BLE ADVERTISING =================
+// Bluetooth Communication
 
 void startAdvertising() {
 
@@ -154,7 +154,7 @@ void startAdvertising() {
   Serial.println("Bluetooth advertising started");
 }
 
-// ================= PROCESS AWS COMMAND =================
+// Process AWS Command
 
 void processCommand(String message) {
 
@@ -255,7 +255,7 @@ void processCommand(String message) {
   Serial.println(outputState);
 }
 
-// ================= RECEIVE BLE DATA =================
+// Receieve Bluetooth Data
 
 void readBluetooth() {
 
@@ -302,7 +302,7 @@ void readBluetooth() {
   }
 }
 
-// ================= SEND BLE TELEMETRY =================
+// Send Bluetooth Telemetry
 
 void sendBluetooth(String message) {
 
@@ -362,7 +362,7 @@ void sendBluetooth(String message) {
   Serial.println("BLE telemetry transmission finished");
 }
 
-// ================= SENSOR TELEMETRY =================
+// Sensor Telemetry
 
 void readSensor() {
 
@@ -432,7 +432,7 @@ void readSensor() {
   sendBluetooth(message);
 }
 
-// ================= SETUP =================
+// SETUP
 
 void setup() {
 
@@ -495,7 +495,7 @@ void setup() {
   Serial.println("Node setup complete");
 }
 
-// ================= MAIN LOOP =================
+// Main Loop
 
 void loop() {
 
