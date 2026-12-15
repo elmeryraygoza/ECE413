@@ -115,14 +115,20 @@ One issue we noticed during testing was a small delay between the sensor reading
 
 ## Lessons Learned
 ● We learned that the device IDs have to match in the hardware, AWS, and website for the correct sensor data to appear. 
+
 ● We learned how to use I2C to read temperature and humidity from the SHT31 sensor. 
+
 ● We learned how BLE connects the sensor nodes to the ESP32 and how MQTT allows the gateway to communicate with AWS. 
+
 ● Using the serial monitor helped us check if the sensors were producing valid data before looking for problems in the website. 
+
 ● We learned that sending a command and seeing the updated device status are separate steps, and there can be a delay between them. 
 
 ## Challenges
 ● The hardware and website originally used different device names. The team corrected the mismatch by making the identifiers consistent. 
+
 ● At one point the website displayed NaN even though the serial monitor showed valid readings. The team investigated the data field names and integration.Later on, we were able to get numeric readings. 
+
 ● Getting the ESP32 connected to AWS took troubleshooting. The team eventually showed a successful AWS IoT connection. 
 
 ## Team Contributions
