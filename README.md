@@ -33,5 +33,35 @@ ECE413/
     ├── ECE413 Project Documentation.docx
     └── ECE413 Project.docx
 ```
+## Front-end implementation 
+The dashboard has a separate section for each sensor. It displays temperature, humidity, operating mode, LED status, and the last time the data was updated. Each section has three temperature threshold inputs and its own update button. At the bottom of the dashboard, the user can compare the temperature and humidity of the two zones. The website also includes account registration, login, project and team information, and references. 
+## User manual: How to use the system 
+1. Open the website and log in with an existing account, or create a new account.
+ Website Link: http://ec2-3-133-118-232.us-east-2.compute.amazonaws.com:3000/
+2. Enter the device IDs NODE_001 and NODE_002 in the sensor registration section to add the two nodes. 
+3. View the temperature, humidity, mode, and reported LED state for each sensor on the dashboard.
+4. To change the settings, enter the Good, Bad, and Terrible temperature thresholds for the selected sensor. Select automatic or manual mode and use its update button. 
+
+5. Check the reported LED state after sending a command. The dashboard takes a few seconds to update. 
+
+6. Scroll to the Zone Balance Comparison to view the differences between the two sensors. Select Log Out when finished. 
+Hardware and circuit design 
+Each sensor node uses an nRF52840, an SHT31 temperature and humidity sensor, and indicator LEDs. The SHT31 communicates with the board through I2C using SDA and SCL. The sensor and board share a ground and use 3.3 V logic. The firmware in our repository initializes the sensor at address 0x44 and collects measurements every two seconds. 
+
+## Project implementation (continued) 
+### Sensor nodes and automatic control 
+The hardware consists of green, yellow, and red LEDs connected to the breadboard to represent Good, Bad, and Terrible conditions. In automatic mode, the temperature thresholds determine which LED should turn on. In manual mode, the user can select the desired LED state through the website regardless of the current temperature reading. 
+### BLE and ESP32-S3 gateway 
+The two nRF52840 boards use Bluetooth Low Energy (BLE) to send sensor data to the ESP32-S3. The gateway identifies each node using its device ID and sends the readings to AWS in JSON format. The gateway is also responsible for receiving commands from AWS and forwarding them to the correct sensor node. The archived gateway code includes reconnect attempts for BLE, Wi-Fi, and MQTT. 
+### AWS services and data flow 
+The ESP32-S3 connects to Wi-Fi and communicates with AWS IoT Core using MQTT over TLS. AWS IoT Core receives the sensor messages. The cloud design uses an IoT Rule to send readings to DynamoDB, where data can be stored by device ID. Lambda functions and API Gateway allow the website to retrieve data and send commands back to the gateway. The demonstration showed the dashboard connected to the API and displaying both registered devices. 
+Sensor data: SHT31 → nRF52840 → BLE → ESP32-S3 → AWS IoT Core → DynamoDB → Lambda/API Gateway → website. 
+Control commands: Website → API Gateway/Lambda → AWS IoT Core → ESP32-S3 → BLE → selected sensor node. The node should report its resulting state back to the dashboard. 
+### Authentication and web application 
+The website uses HTML, CSS, and JavaScript for its layout, styling, and functionality. The updated demonstration shows a Cognito user pool, login and account creation screens, and sensor registration. The original JavaScript requests updated sensor data every three seconds. The team reported a small delay when data is updated on the website. 
+### Zone comparison 
+The temperature difference is the absolute value of T1 − T2. The humidity difference is the absolute value of RH1 − RH2. Because the humidity readings are already percentages, the difference is measured in percentage points. 
+
+
 
 
