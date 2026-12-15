@@ -164,6 +164,10 @@ AI assistance: ChatGPT was used for integration and debugging.
 
 AI assistance: ChatGPT automatically authorizing users for Cognito “Lambda file “ClimateAutoConfirmUser”
 
+Server Link: http://ec2-3-133-118-232.us-east-2.compute.amazonaws.com:3000/
+
+Video Link: 
+ 
 
 
 
