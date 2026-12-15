@@ -166,7 +166,7 @@ AI assistance: ChatGPT automatically authorizing users for Cognito “Lambda fil
 
 Server Link: http://ec2-3-133-118-232.us-east-2.compute.amazonaws.com:3000/
 
-Video Link: 
+Video Link: https://youtu.be/EDjhZPR0fCA
  
 
 
