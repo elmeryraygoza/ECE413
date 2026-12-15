@@ -37,7 +37,9 @@ ECE413/
 The dashboard has a separate section for each sensor. It displays temperature, humidity, operating mode, LED status, and the last time the data was updated. Each section has three temperature threshold inputs and its own update button. At the bottom of the dashboard, the user can compare the temperature and humidity of the two zones. The website also includes account registration, login, project and team information, and references. 
 ## User manual: How to use the system 
 1. Open the website and log in with an existing account, or create a new account.
+ 
  Website Link: http://ec2-3-133-118-232.us-east-2.compute.amazonaws.com:3000/
+
 2. Enter the device IDs NODE_001 and NODE_002 in the sensor registration section to add the two nodes. 
 3. View the temperature, humidity, mode, and reported LED state for each sensor on the dashboard.
 4. To change the settings, enter the Good, Bad, and Terrible temperature thresholds for the selected sensor. Select automatic or manual mode and use its update button. 
